@@ -1,0 +1,179 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTone(value) {
+      return value in ['FRIENDLY', 'PROFESSIONAL', 'CONCISE', 'WITTY'];
+    }
+
+    function isValidRuleChannel(value) {
+      return value in ['ALL', 'ZALO', 'MESSENGER'];
+    }
+
+    function isValidMessageChannel(value) {
+      return value in ['ZALO', 'MESSENGER'];
+    }
+
+    function isValidReplySource(value) {
+      return value in ['AI', 'RULE', 'HYBRID'];
+    }
+
+    function isValidKeywords(listVal) {
+      return listVal is list &&
+             listVal.size() <= 12 &&
+             (listVal.size() == 0 || (listVal[0] is string && listVal[0].size() <= 40));
+    }
+
+    function isValidRule(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 60 &&
+             isValidKeywords(data.keywords) &&
+             isValidRuleChannel(data.channel) &&
+             data.replyText is string && data.replyText.size() >= 1 && data.replyText.size() <= 500 &&
+             isValidTone(data.tone) &&
+             data.enabled is bool &&
+             data.aiPolish is bool &&
+             data.priority is int && data.priority >= 1 && data.priority <= 100 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidReply(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             isValidMessageChannel(data.channel) &&
+             data.senderName is string && data.senderName.size() <= 60 &&
+             data.incomingText is string && data.incomingText.size() >= 1 && data.incomingText.size() <= 1000 &&
+             data.replyText is string && data.replyText.size() >= 1 && data.replyText.size() <= 1000 &&
+             isValidTone(data.tone) &&
+             data.matchedRuleTitle is string && data.matchedRuleTitle.size() <= 60 &&
+             isValidReplySource(data.source) &&
+             data.pinned is bool &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidSettings(data, userId) {
+      return data.userId is string && data.userId == userId &&
+             data.assistantEnabled is bool &&
+             isValidMessageChannel(data.defaultChannel) &&
+             isValidTone(data.defaultTone) &&
+             data.businessContext is string && data.businessContext.size() <= 500 &&
+             data.signature is string && data.signature.size() <= 120 &&
+             data.createdAt is timestamp &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/rules/{ruleId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(ruleId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(ruleId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'keywords', 'channel', 'replyText',
+                         'tone', 'enabled', 'aiPolish', 'priority', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'keywords', 'channel', 'replyText',
+                         'tone', 'enabled', 'aiPolish', 'priority', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt <= request.time &&
+                       isValidRule(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(ruleId) &&
+                       isValidRule(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'keywords', 'channel', 'replyText',
+                         'tone', 'enabled', 'aiPolish', 'priority', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(ruleId);
+    }
+
+    match /users/{userId}/replies/{replyId} {
+      allow list: if isOwner(userId);
+      allow get: if isOwner(userId) && isValidId(replyId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(replyId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'channel', 'senderName', 'incomingText', 'replyText',
+                         'tone', 'matchedRuleTitle', 'source', 'pinned', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'channel', 'senderName', 'incomingText', 'replyText',
+                         'tone', 'matchedRuleTitle', 'source', 'pinned', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt <= request.time &&
+                       isValidReply(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(replyId) &&
+                       isValidReply(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'pinned', 'replyText', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(replyId);
+    }
+
+    match /users/{userId}/settings/{settingsId} {
+      allow list: if false;
+      allow get: if isOwner(userId) && settingsId == 'preferences';
+
+      allow create: if isOwner(userId) &&
+                       settingsId == 'preferences' &&
+                       incoming().keys().hasAll([
+                         'userId', 'assistantEnabled', 'defaultChannel', 'defaultTone',
+                         'businessContext', 'signature', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'assistantEnabled', 'defaultChannel', 'defaultTone',
+                         'businessContext', 'signature', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt <= request.time &&
+                       isValidSettings(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       settingsId == 'preferences' &&
+                       isValidSettings(incoming(), userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'assistantEnabled', 'defaultChannel', 'defaultTone',
+                         'businessContext', 'signature', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && settingsId == 'preferences';
+    }
+  }
+}

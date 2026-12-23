@@ -1,0 +1,6 @@
+{
+  "name": "Phản Hồi AI",
+  "description": "Trợ lý AI gợi ý phản hồi và quản lý quy tắc trả lời tự động cho tin nhắn Zalo, Messenger.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

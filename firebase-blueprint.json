@@ -1,0 +1,72 @@
+{
+  "entities": {
+    "AutoReplyRule": {
+      "title": "AutoReplyRule",
+      "description": "User-defined keyword auto-reply rule for Zalo and Messenger.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Rule title (1-60 chars)." },
+        "keywords": { "type": "array", "description": "Trigger keywords (0-12 short phrases). Empty means fallback rule." },
+        "channel": { "type": "string", "enum": ["ALL", "ZALO", "MESSENGER"] },
+        "replyText": { "type": "string", "description": "Template reply text (1-500 chars)." },
+        "tone": { "type": "string", "enum": ["FRIENDLY", "PROFESSIONAL", "CONCISE", "WITTY"] },
+        "enabled": { "type": "boolean", "description": "Whether the rule is active." },
+        "aiPolish": { "type": "boolean", "description": "Whether Gemini adapts the template to the incoming message." },
+        "priority": { "type": "integer", "description": "Rule matching priority (1-100)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "keywords", "channel", "replyText", "tone", "enabled", "aiPolish", "priority", "createdAt", "updatedAt"]
+    },
+    "ReplyHistoryItem": {
+      "title": "ReplyHistoryItem",
+      "description": "Saved incoming message and chosen AI or rule-based reply.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "channel": { "type": "string", "enum": ["ZALO", "MESSENGER"] },
+        "senderName": { "type": "string", "description": "Optional sender label (0-60 chars)." },
+        "incomingText": { "type": "string", "description": "Incoming message text (1-1000 chars)." },
+        "replyText": { "type": "string", "description": "Selected or copied reply text (1-1000 chars)." },
+        "tone": { "type": "string", "enum": ["FRIENDLY", "PROFESSIONAL", "CONCISE", "WITTY"] },
+        "matchedRuleTitle": { "type": "string", "description": "Matched rule title if any (0-60 chars)." },
+        "source": { "type": "string", "enum": ["AI", "RULE", "HYBRID"] },
+        "pinned": { "type": "boolean", "description": "Whether bookmarked as favorite." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "channel", "senderName", "incomingText", "replyText", "tone", "matchedRuleTitle", "source", "pinned", "createdAt", "updatedAt"]
+    },
+    "AssistantSettings": {
+      "title": "AssistantSettings",
+      "description": "Per-user AI reply style and assistant configuration.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "assistantEnabled": { "type": "boolean" },
+        "defaultChannel": { "type": "string", "enum": ["ZALO", "MESSENGER"] },
+        "defaultTone": { "type": "string", "enum": ["FRIENDLY", "PROFESSIONAL", "CONCISE", "WITTY"] },
+        "businessContext": { "type": "string", "description": "Optional persona or shop context (0-500 chars)." },
+        "signature": { "type": "string", "description": "Optional reply closing signature (0-120 chars)." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Must be written with FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "assistantEnabled", "defaultChannel", "defaultTone", "businessContext", "signature", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/rules/{ruleId}": {
+      "schema": { "$ref": "#/entities/AutoReplyRule" },
+      "description": "User-scoped auto-reply rules for Zalo and Messenger."
+    },
+    "/users/{userId}/replies/{replyId}": {
+      "schema": { "$ref": "#/entities/ReplyHistoryItem" },
+      "description": "User-scoped saved replies and history logs."
+    },
+    "/users/{userId}/settings/{settingsId}": {
+      "schema": { "$ref": "#/entities/AssistantSettings" },
+      "description": "User-scoped assistant preferences (document id: preferences)."
+    }
+  }
+}
